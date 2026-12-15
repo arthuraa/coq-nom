@@ -12,9 +12,18 @@ name restriction and [binding operators][2].
 
 `From nominal Require Import nominal.` imports everything below.
 
-- `axioms.v`, `name.v`: axioms used by the library and the type of names.
+- `axioms.v`, `name.v`: axioms used by the library, quotients of types by
+  equivalence relations defined with unique choice (`quot`, `Quot`,
+  `quot_rec`; the relation's properties come from the standard
+  `Equivalence` classes), and the type of names.
 - `structures.v`: the hierarchy of renaming, nominal, decidable nominal and
   trivial nominal types (`supp`, `names`, ...).
+- `quotient.v`: nominal quotients by equivariant equivalence relations:
+  `quot R` is a nominal type when `R` has a canonical `eqvar_equiv`
+  (`Canonical R_eqv := EqvarEquiv R.`), even if it lacks decidable
+  equality; and the transfer of
+  equality, choice and order structures to quotients by decidable relations
+  (`qrepr`, `qreprK`).
 - `instances/`: instances for common types, including finitely supported
   functions (`T -[fs]-> S`) and equivariant functions (`T -[eq]-> S`).
 - `support/`: lemmas about supports and equivariance, and tactics that infer
@@ -22,7 +31,8 @@ name restriction and [binding operators][2].
 - `bound.v`: values with bound names (`bound l`).
 - `restr.v`: name restriction (`restrType`, `restr T`, `elimr`, `mapr`), the
   freshness quantifier `new`, and liftings of predicates and relations to
-  restricted values (`allr`, `pliftr2`).
+  restricted values (`allr`, `pliftr2`).  `restr T` is nominal for any
+  nominal `T`, and decidable and ordered when `T` is.
 - `deriving.v`: derives nominal instances for inductive types
   (`[derive hasIndDecNominal for T]`).
 

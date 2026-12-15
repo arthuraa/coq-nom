@@ -6,6 +6,7 @@ theories/restr.v
 theories/deriving.v
 theories/bound.v
 theories/axioms.v
+theories/quotient.v
 theories/name.v
 theories/structures.v
 theories/instances/trivial.v
