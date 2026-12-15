@@ -13,7 +13,7 @@ From extructures Require Import ord fset fmap fperm.
 
 From nominal Require Import nominal.
 
-From Stdlib Require Import String.
+From Stdlib Require Import String RelationClasses.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -341,3 +341,92 @@ Lemma mapr_unionm (m2 m : {fmap name -> nat}) A :
 Proof.
 by move=> dis; rewrite (maprE (Af := names m2)); first by solve_supp.
 Qed.
+
+(** * Quotients and restriction over non-decidable nominal types *)
+
+Section QuotientTests.
+
+(** Finitely supported functions do not have computable names, but they
+    still form a nominal type, and so do their restrictions. *)
+
+Definition fs_restr := restr (name -[fs]-> bool).
+
+Check (fs_restr : nominalType).
+
+Lemma fs_Restr_rename (A : {fset name}) (f : name -[fs]-> bool) s :
+  rename s (Restr A f) = Restr (rename s A) (rename s f).
+Proof. exact: rename_Restr. Qed.
+
+(** Hiding names that do not occur in the support does not change the
+    value. *)
+
+Lemma fs_Restr_fresh (f : name -[fs]-> bool) N A :
+  supp f N -> N `#` A -> Restr A f = Restr fset0 f.
+Proof.
+move=> fs_f dis; apply/Restr_eqE; exists 1%fperm, N; split=> //=.
+- by rewrite finsupp1 fdisjoint0s.
+- move=> n nN; rewrite fperm1 in_fset0; apply/negbTE.
+  by move: dis => /fdisjointP /(_ n nN).
+by rewrite rename1.
+Qed.
+
+(** With decidable names, [restr] is ordered. *)
+
+Check (restr nat : ordType).
+Check (restr (name * name) : restrOrdType).
+
+(** A quotient by a decidable relation inherits the order of the
+    underlying type. *)
+
+Definition mod2 (m n : nat) := odd m = odd n.
+
+#[local] Instance mod2_equiv : Equivalence mod2.
+Proof.
+split; [by move=> ?|by move=> ??; exact: esym|by move=> ???; exact: etrans].
+Qed.
+
+Lemma mod2P m n : reflect (mod2 m n) (odd m == odd n).
+Proof. exact: eqP. Qed.
+
+Definition mod2K := qreprK mod2P.
+
+Definition parity := quot mod2.
+
+HB.instance Definition _ := Equality.copy parity (can_type mod2K).
+HB.instance Definition _ := Choice.copy parity (can_type mod2K).
+HB.instance Definition _ : hasOrd parity := CanHasOrd mod2K.
+
+Lemma parity_eq m n : (Quot m == Quot n :> parity) = (odd m == odd n).
+Proof. by apply/eqP/eqP => [/QuotE|e]; last apply/QuotE. Qed.
+
+(** A nominal quotient: unordered pairs of names.  Declaring the relation
+    canonical makes [quot upair_rel] a nominal type. *)
+
+Definition upair_rel (p q : name * name) := p = q \/ p = (q.2, q.1).
+
+#[local] Instance upair_rel_equiv : Equivalence upair_rel.
+Proof.
+split.
+- by move=> p; left.
+- by case=> [a b] [c d] [[-> ->]|[-> ->]]; [left|right].
+case=> [a b] [c d] [e f] /=.
+by case=> [[-> ->]|[-> ->]] [[-> ->]|[-> ->]]; [left|right|right|left].
+Qed.
+
+#[local] Instance upair_rel_eqvar : Equivariant upair_rel.
+Proof.
+by apply: eqvar_relI => s [a b] [c d] [[-> ->]|[-> ->]]; [left|right].
+Qed.
+
+Canonical upair_eqv := EqvarEquiv upair_rel.
+
+Check (quot upair_rel : nominalType).
+
+Lemma rename_upair s a b :
+  rename s (Quot (a, b) : quot upair_rel) = Quot (rename s a, rename s b).
+Proof. by rewrite rename_Quot. Qed.
+
+Lemma upairC a b : Quot (a, b) = Quot (b, a) :> quot upair_rel.
+Proof. by apply/QuotE; right. Qed.
+
+End QuotientTests.
