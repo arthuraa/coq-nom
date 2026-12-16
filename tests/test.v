@@ -429,4 +429,34 @@ Proof. by rewrite rename_Quot. Qed.
 Lemma upairC a b : Quot (a, b) = Quot (b, a) :> quot upair_rel.
 Proof. by apply/QuotE; right. Qed.
 
+(** Binding over a type without computable names: a finitely supported
+    function under a binder. *)
+
+Definition fs_abs_l (p : (name -[fs]-> bool) * name) := fset1 p.2.
+
+Instance fs_abs_l_eqvar : Equivariant fs_abs_l.
+Proof. rewrite /fs_abs_l; solve_equivariant. Qed.
+
+Definition fs_abs := bound fs_abs_l.
+
+Check (fs_abs : nominalType).
+
+Lemma fs_abs_alpha (f : name -[fs]-> bool) N n n' :
+  supp f N -> n' \notin N ->
+  bind (f, n) = bind (rename (fperm2 n n') f, n') :> fs_abs.
+Proof.
+move=> fs_f n'N; apply/bindE.
+exists (fperm2 n n'), (n |: N); split.
+- move=> s dis; rewrite renamepE /= renamenE.
+  rewrite (finsupp_fix dis) ?in_fset1U ?eqxx // fs_f //.
+  apply: fdisjointSr dis; apply/fsubsetP => m mN.
+  by rewrite in_fset1U mN orbT.
+- rewrite finsupp_fperm2 /fs_abs_l /=; case: eqP => [_|_].
+    exact: fdisjoint0s.
+  apply/fdisjointP => m; rewrite in_fset2 in_fsetD in_fset1 in_fset1U.
+  case/orP => /eqP ->; first by rewrite eqxx.
+  by rewrite (negbTE n'N) orbF; case: (n' == n).
+- by rewrite renamepE /= renamenE fperm2L.
+Qed.
+
 End QuotientTests.

@@ -1,20 +1,207 @@
+From Stdlib Require Import RelationClasses.
+
 From HB Require Import structures.
 
 From mathcomp Require Import
-  ssreflect ssrfun ssrbool ssrnat eqtype seq choice fintype tuple bigop
-  generic_quotient.
+  ssreflect ssrfun ssrbool ssrnat eqtype seq choice fintype tuple bigop.
 
 From deriving Require Import deriving.
 
 From extructures Require Import ord fset fmap ffun fperm.
 
-From nominal Require Import axioms name structures.
+From nominal Require Import axioms name structures quotient.
 From nominal.instances Require Import trivial name function fsfun mem fset.
 From nominal.support Require Import basic function infer.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
 Unset Printing Implicit Defensive.
+
+(** * Values with bound names
+
+    Given an equivariant function [l : T -> {fset name}] that selects the
+    bound names of a value, [bound l] is the quotient of [T] by renaming
+    of the bound names ([bound_rel], [bindE]).  It is defined for any
+    [nominalType] [T], as a record wrapping a quotient, so that it does not
+    unfold to the quotient.  The relation does not mention the names of
+    its arguments, which are not computable in general; instead, it refers
+    to a support [N]: [x] and [y] are related when some permutation [s]
+    maps [x] to [y] and fixes [N `\` l x].
+
+    When [T] is a [decNominalOrdType], [bound l] is a decidable, ordered
+    nominal type: [unbind] picks a representative whose bound names avoid
+    a given set ([unbindK], [unbindP]), the names of [bind x] are the free
+    names of [x] ([namesbE]), [elimb] eliminates bound values, and its
+    order comes from canonical representatives of the classes
+    ([bound_reprK]). *)
+
+(** ** The binding relation *)
+
+Section BoundRel.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : nominalType.
+Variable l : T -> {fset name}.
+Hypothesis eq_l : Equivariant l.
+
+Implicit Types (x y z : T) (s : {fperm name}) (N : {fset name}).
+
+Definition bound_rel (e : Equivariant l) x y :=
+  exists s N, [/\ supp x N, finsupp s `#` N `\` l x & rename s x = y].
+
+Local Abbreviation R := (bound_rel eq_l).
+
+Lemma bound_rel_refl : Reflexive R.
+Proof.
+move=> x; have [N fsN] := nominalP x; exists 1, N; split=> //.
+- by rewrite finsupp1 fdisjoint0s.
+- by rewrite rename1.
+Qed.
+
+Lemma bound_rel_sym : Symmetric R.
+Proof.
+move=> x _ [s [N [fsN dis <-]]].
+exists s^-1, (rename s N); split.
+- rewrite renamefsE; exact: supp_rename.
+- rewrite finsupp_inv -(rename_funEV eq_l) -rename_funEV2.
+  by rewrite rename_fdisjoint.
+- by rewrite renameK.
+Qed.
+
+Lemma bound_rel_trans : Transitive R.
+Proof.
+move=> x y z [s1 [N1 [fs1 dis1 e1]]] [s2 [N2 [fs2 dis2 e2]]].
+exists (s2 * s1), (N1 `&` rename s1^-1 N2); split.
+- apply: suppI fs1 _; rewrite -(renameK s1 x) e1 renamefsE.
+  exact: supp_rename.
+- apply/fdisjointP => n; rewrite mem_finsupp fpermM /= in_fsetD in_fsetI.
+  rewrite mem_renamefs fperm_invK => h; apply/negP.
+  case/andP => nl /andP [nN snN]; move: h.
+  have sn : s1 n = n by apply: finsupp_fix dis1 _; rewrite in_fsetD nl.
+  have nl' : n \notin l y.
+    by rewrite -e1 -(rename_funEV eq_l) -[X in X \in _]sn mem_renamefsE.
+  rewrite sn (finsupp_fix dis2) ?eqxx // in_fsetD nl' /=.
+  by rewrite -[X in X \in _]sn.
+- by rewrite -renameA e1.
+Qed.
+
+Lemma bound_rel_rename r x y : R x y -> R (rename r x) (rename r y).
+Proof.
+case=> s [N [fsN dis e]].
+exists (r * s * r^-1), (rename r N); split.
+- rewrite renamefsE; exact: supp_rename.
+- rewrite finsuppJ -(rename_funEV eq_l) -rename_funEV2.
+  apply/fdisjointP => _ /imfsetP [n ns ->].
+  rewrite mem_renamefsE; exact: (fdisjointP dis).
+- rewrite -e renameA -fperm_mulA fperm_mulVs fperm_muls1.
+  by rewrite renameA.
+Qed.
+
+#[export] Instance bound_rel_equiv : Equivalence R.
+Proof.
+by split; [exact: bound_rel_refl|exact: bound_rel_sym|exact: bound_rel_trans].
+Qed.
+
+#[export] Instance bound_rel_eqvar : Equivariant R.
+Proof. exact/eqvar_relI/bound_rel_rename. Qed.
+
+(** [bound l] wraps the quotient in a record, so that it does not unfold to
+    [quot]. *)
+
+Record bound := Bound { bound_quot : quot R }.
+
+End BoundRel.
+
+Arguments bound_rel {T} l e x y.
+Arguments bound {T} l {eq_l}.
+Arguments Bound {T l eq_l} bound_quot.
+Arguments bound_quot {T l eq_l} b.
+
+Canonical bound_eqv (T : nominalType) (l : T -> {fset name})
+  (eq_l : Equivariant l) := EqvarEquiv (bound_rel l eq_l).
+
+HB.lock Definition bound_rename (T : nominalType) (l : T -> {fset name})
+    (eq_l : Equivariant l) (s : {fperm name}) (bx : bound l) : bound l :=
+  Bound (rename s (bound_quot bx)).
+
+Section BoundNominal.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : nominalType.
+Variable l : T -> {fset name}.
+Hypothesis eq_l : Equivariant l.
+
+Local Abbreviation bound := (@bound T l eq_l).
+Local Abbreviation bound_rename := (@bound_rename T l eq_l).
+
+HB.instance Definition _ := hasRenaming.Build bound bound_rename.
+
+Lemma rename_Bound s q : rename s (Bound q : bound) = Bound (rename s q).
+Proof. by rewrite /rename /= bound_rename.unlock. Qed.
+
+Lemma bound_rename1 : ren_left_id bound.
+Proof. by case=> q; rewrite rename_Bound rename1. Qed.
+
+Lemma bound_renameA : ren_associative bound.
+Proof. by move=> s1 s2 [q]; rewrite !rename_Bound renameA. Qed.
+
+HB.instance Definition _ :=
+  isRenaming.Build bound bound_rename1 bound_renameA.
+
+Lemma bound_nominalP (bx : bound) : exists N, supp bx N.
+Proof.
+case: bx => q; have [N fs_q] := nominalP q; exists N => s dis.
+by rewrite rename_Bound fs_q.
+Qed.
+
+HB.instance Definition _ := Renaming_isNominal.Build bound bound_nominalP.
+
+End BoundNominal.
+
+HB.lock Definition bind {T : nominalType} {l : T -> {fset name}}
+    {eq_l : Equivariant l} (x : T) : bound l :=
+  Bound (Quot x).
+
+Section BindNominal.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : nominalType.
+Variable l : T -> {fset name}.
+Hypothesis eq_l : Equivariant l.
+
+Local Abbreviation bound := (@bound T l eq_l).
+Local Abbreviation bind := (@bind T l eq_l).
+
+Implicit Types (x : T) (bx : bound).
+
+Lemma bindE x1 x2 : bind x1 = bind x2 <-> bound_rel l eq_l x1 x2.
+Proof.
+rewrite bind.unlock; have := @QuotE _ (bound_rel l eq_l) _ x1 x2.
+by case=> e1 e2; split=> [/(f_equal bound_quot)/e1|/e2 ->].
+Qed.
+
+Lemma bound_ind (P : bound -> Prop) :
+  (forall x, P (bind x)) -> forall bx, P bx.
+Proof.
+move=> Pb [q]; elim/(@quot_ind _ (bound_rel l eq_l)): q => x.
+by move: (Pb x); rewrite bind.unlock.
+Qed.
+
+Lemma rename_bind s x : rename s (bind x) = bind (rename s x).
+Proof. by rewrite bind.unlock rename_Bound rename_Quot. Qed.
+
+#[global] Instance bind_eqvar : Equivariant bind.
+Proof. by apply/eqvarIf => s x; rewrite rename_bind. Qed.
+
+End BindNominal.
+
+(** ** Decidable bound values *)
 
 Module BoundEq.
 
@@ -25,7 +212,6 @@ Section Def.
 
 Variable T : decNominalOrdType.
 Variable l : T -> {fset name}.
-Hypothesis eq_l : Equivariant l.
 
 Implicit Types (x y : T) (s : {fperm name}).
 
@@ -52,41 +238,12 @@ rewrite -e; apply/eqP.
 apply: (eq_in_rename (@supp_names _ x))=> n n_in; exact/fpermE.
 Qed.
 
-Lemma eq_refl : reflexive eq.
-Proof.
-move=> x; apply/eqP; exists 1; first by rewrite finsupp1 /fdisjoint fset0I.
-by rewrite rename1.
-Qed.
-
-Lemma eq_sym : symmetric eq.
-Proof.
-apply/symmetric_from_pre=> x y /eqP [s dis re].
-apply/eqP; exists s^-1; last by rewrite -re renameK.
-rewrite finsupp_inv -{}re -rename_funEV -[l _]rename_funEV -rename_funEV2.
-by rewrite renameJ // namesfsnE.
-Qed.
-
-Lemma eq_trans : transitive eq.
-Proof.
-move=> z x y /eqP [s1 dis1 re1] /eqP [s2 dis2 re2].
-apply/eqP.
-exists (s2 * s1); last by rewrite -renameA re1.
-move: {re2} dis2; rewrite -{}re1 -rename_funEV -[l _]rename_funEV.
-rewrite -rename_funEV2 renameJ ?namesfsnE // => dis2.
-by apply: (fdisjointSl (finsupp_mul _ _)); rewrite fdisjointUl dis2.
-Qed.
-
-Definition equivRel := Eval hnf in EquivRel eq eq_refl eq_sym eq_trans.
-
 End Def.
 
 End BoundEq.
 
-Canonical BoundEq.equivRel.
+Section DecBound.
 
-Section Bound.
-
-Local Open Scope quotient_scope.
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
@@ -94,31 +251,72 @@ Variable T : decNominalOrdType.
 Variable l : T -> {fset name}.
 Hypothesis eq_l : Equivariant l.
 
-CoInductive bound := Bound of {eq_quot BoundEq.equivRel eq_l}.
+Local Abbreviation bound := (@bound T l eq_l).
+Local Abbreviation bind := (@bind T l eq_l).
 
-Definition quot_of_bound b := let: Bound b := b in b.
+Implicit Types (x : T) (bx : bound).
 
-#[hnf] HB.instance Definition _ := [isNew for quot_of_bound].
-#[hnf] HB.instance Definition _ := [Equality of bound by <:].
-#[hnf] HB.instance Definition _ := [Choice of bound by <:].
-#[hnf] HB.instance Definition _ := [Ord of bound by <:].
+Lemma bound_relP x1 x2 :
+  bound_rel l eq_l x1 x2 <->
+  exists2 s : {fperm name}, finsupp s `#` names x1 `\` l x1 &
+                           rename s x1 = x2.
+Proof.
+split.
+- case=> s [N [fsN dis e]]; exists s => //.
+  apply: fdisjointSr dis; apply: fsetSD; exact/names_fsubsetP.
+- case=> s dis e; exists s, (names x1); split=> //; exact: supp_names.
+Qed.
 
-End Bound.
+Lemma bind_eqP x1 x2 :
+  (exists2 s : {fperm name},
+      finsupp s `#` names x1 `\` l x1 &
+        rename s x1 = x2) <->
+    bind x1 = bind x2.
+Proof. by rewrite bindE bound_relP. Qed.
 
-Arguments bound {T} l {eq_l}.
+Definition bound_eqb x y := BoundEq.eq l x y.
 
-HB.lock Definition bind {T : decNominalOrdType} {l : T -> {fset name}}
-    {eq_l : Equivariant l} (x : T) : bound l :=
-  Bound (\pi_{eq_quot BoundEq.equivRel eq_l} x)%qT.
+Lemma bound_eqbP x y : reflect (bound_rel l eq_l x y) (bound_eqb x y).
+Proof. by apply: (iffP (BoundEq.eqP _ _ _)) => /bound_relP. Qed.
+
+End DecBound.
+
+HB.lock Definition bound_repr (T : decNominalOrdType) (l : T -> {fset name})
+    (eq_l : Equivariant l) (bx : bound l) : T :=
+  qrepr (@bound_eqbP T l eq_l) (bound_quot bx).
+
+Section DecBoundOrd.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : decNominalOrdType.
+Variable l : T -> {fset name}.
+Hypothesis eq_l : Equivariant l.
+
+Local Abbreviation bound := (@bound T l eq_l).
+Local Abbreviation bind := (@bind T l eq_l).
+Local Abbreviation bound_repr := (@bound_repr T l eq_l).
+
+Lemma bound_reprK : cancel bound_repr bind.
+Proof.
+case=> q; rewrite bound_repr.unlock bind.unlock; congr Bound.
+exact: (qreprK (@bound_eqbP T l eq_l) q).
+Qed.
+
+HB.instance Definition _ := Equality.copy bound (can_type bound_reprK).
+HB.instance Definition _ := Choice.copy bound (can_type bound_reprK).
+HB.instance Definition _ : hasOrd bound := CanHasOrd bound_reprK.
+
+End DecBoundOrd.
 
 HB.lock Definition unbind (T : decNominalOrdType) (l : T -> {fset name})
     (eq_l : Equivariant l) (D : {fset name}) (bx : bound l) : T :=
-  let x := repr (val bx) in
+  let x := bound_repr bx in
   rename (avoid (D `\` (names x `\` l x))%fset (names x)) x.
 
 Section Bound.
 
-Local Open Scope quotient_scope.
 Local Open Scope fset_scope.
 Local Open Scope fperm_scope.
 
@@ -135,10 +333,9 @@ Implicit Types (bx : bound).
 
 Lemma unbindK D : cancel (unbind D) bind.
 Proof.
-case=> bx; rewrite bind.unlock unbind.unlock /=; congr Bound.
-symmetry; rewrite -[LHS]reprK /=; apply/eqmodP/BoundEq.eqP.
-eexists; last by eauto.
-move: (repr bx)=> {bx} x.
+move=> bx; rewrite unbind.unlock /=.
+rewrite -[RHS](bound_reprK bx); move: (bound_repr bx) => {bx} x.
+apply/esym/bind_eqP; eexists; last by eauto.
 move: (supp_avoid (D `\` (names x `\` l x)) (names x)).
 apply: fdisjointSr; apply/fsubsetP=> n /fsetDP [n_in n_nin].
 by rewrite !(in_fsetD, negb_and, negb_or, negbK) /= n_in n_nin.
@@ -146,8 +343,8 @@ Qed.
 
 Lemma unbindP D bx : D `#` l (unbind D bx).
 Proof.
-case: bx=> bx; rewrite unbind.unlock /=.
-move: (repr bx) => {bx} x.
+rewrite unbind.unlock /=.
+move: (bound_repr bx) => {bx} x.
 set s := avoid (D `\` (names x `\` l x)) (names x); set x' := rename _ _.
 rewrite -(fsetID D (names x `\` l x)) fdisjointUl; apply/andP; split.
   apply: (fdisjointSl (fsubsetIr _ _)).
@@ -160,20 +357,10 @@ rewrite -(fsetID D (names x `\` l x)) fdisjointUl; apply/andP; split.
   move: (supp_avoid (D `\` (names x `\` l x)) (names x)).
   apply: fdisjointSr; apply/fsubsetP=> n /fsetDP [n_in n_nin].
   by rewrite !(in_fsetD, negb_and, negb_or, negbK) /= n_in n_nin.
-rewrite fdisjoint_sym /x' -[l x']namesfsnE; apply: (@fdisjointSl _ _ (names x')).
+rewrite fdisjoint_sym /x' -[l x']namesfsnE.
+apply: (@fdisjointSl _ _ (names x')).
 - exact/names_fsubsetP/app_supp_eqv/supp_names.
 - rewrite /x' -rename_funEV /s; exact: avoidP.
-Qed.
-
-Lemma bind_eqP x1 x2 :
-  (exists2 s : {fperm name},
-      finsupp s `#` names x1 `\` l x1 &
-        rename s x1 = x2) <->
-    bind x1 = bind x2.
-Proof.
-rewrite bind.unlock /=; split.
-  by move=> /BoundEq.eqP e; congr Bound; apply/eqmodP.
-by move=> [] /eqmodP/BoundEq.eqP.
 Qed.
 
 (* FIXME: Find better name for this *)
@@ -184,10 +371,9 @@ Lemma bind_eqPs x1 x2 :
           rename s x1 = x2]) <->
     bind x1 = bind x2.
 Proof.
-rewrite bind.unlock /=; split.
-  move=> [s [dis sub e]]; congr Bound; apply/eqmodP.
-  by apply/BoundEq.eqP; eauto.
-move=> [] /eqmodP/BoundEq.eqP [s dis <- {x2}].
+split.
+  by move=> [s [dis sub e]]; apply/bind_eqP; eauto.
+move=> /bind_eqP [s dis <- {x2}].
 (* FIXME: This might be useful somewhere else *)
 have sub : finsupp (fperm s (names x1)) `<=` finsupp s.
   apply/fsubsetP=> /= n n_in.
@@ -244,33 +430,40 @@ Qed.
 Lemma ubindP0 x : ubind_spec fset0 x (unbind fset0 (bind x)).
 Proof. exact: ubindP (fdisjoint0s _). Qed.
 
-HB.instance Definition _ :=
-  hasRenaming.Build bound (fun s bx => bind (rename s (unbind fset0 bx))).
+End Bound.
+
+Arguments ubindP {_ _ _ _ _} _.
+
+HB.lock Definition bound_names (T : decNominalOrdType) (l : T -> {fset name})
+    (eq_l : Equivariant l) (bx : bound l) : {fset name} :=
+  let x := unbind fset0 bx in
+  (names x `\` l x)%fset.
+
+Section Bound.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : decNominalOrdType.
+Variable l : T -> {fset name}.
+Hypothesis eq_l : Equivariant l.
+
+Local Abbreviation bound := (@bound T l eq_l).
+Local Abbreviation bind := (@bind T l eq_l).
+Local Abbreviation unbind := (@unbind T l eq_l).
+Local Abbreviation bound_names := (@bound_names T l eq_l).
+
+Implicit Types (D : {fset name}) (x : T).
+Implicit Types (bx : bound).
 
 Let bound_rename_morph s x : rename s (bind x) = bind (rename s x).
-Proof.
-rewrite [in LHS]/rename /=; case: ubindP0=> s' dis _; apply/esym/bind_eqP.
-exists (s * s' * s^-1); last by rewrite -renameA (renameK s) renameA.
-rewrite finsuppJ -renamefsE -[l _]rename_funEV -[names _]rename_funEV.
-by rewrite -!rename_funEV2.
-Qed.
-
-Definition bound_names bx :=
-  let x := unbind fset0 bx in
-  names x `\` l x.
+Proof. exact: rename_bind. Qed.
 
 Let bound_names_morph x : bound_names (bind x) = names x `\` l x.
 Proof.
-rewrite /bound_names; case: ubindP0=> s' dis _.
+rewrite bound_names.unlock /=; case: ubindP0=> s' dis _.
 rewrite -[l _]rename_funEV -[names _]rename_funEV -rename_funEV2.
 by rewrite renameJ // namesfsnE.
-Qed.
-
-Lemma bound_renameA : ren_associative bound.
-Proof.
-move=> s1 s2 bx; rewrite -[bx](unbindK fset0).
-rewrite bound_rename_morph //= bound_rename_morph //= ?renameA.
-by rewrite bound_rename_morph.
 Qed.
 
 Lemma bound_namesP bx : minsupp bx (bound_names bx).
@@ -288,11 +481,7 @@ apply: supp_lb2_minsupp.
   by rewrite -rename_funEV -[l _]rename_funEV -rename_funEV2.
 Qed.
 
-HB.instance Definition _ :=
-  isDecNominal.Build bound bound_renameA bound_namesP.
-
-Global Instance bind_eqvar : Equivariant bind.
-Proof. apply/eqvarIf => x; exact: bound_rename_morph. Qed.
+HB.instance Definition _ := Nominal_isDecNominal.Build bound bound_namesP.
 
 Lemma namesbE x : names (bind x) = names x `\` l x.
 Proof. exact: bound_names_morph. Qed.
@@ -349,8 +538,6 @@ Qed.
 End Elim.
 
 End Bound.
-
-Arguments ubindP {_ _ _ _ _} _.
 
 Section TrivialNominalType.
 

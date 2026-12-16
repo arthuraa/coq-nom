@@ -171,6 +171,15 @@ Qed.
 
 End RenamingTheory.
 
+(** Instance search for [Equivariant x] and [HasFinSupp x] waits until the
+    head of [x] is known.  Otherwise, a lemma with an implicit equivariance
+    or support argument for a function that is not yet inferred (e.g.
+    [bindE] used as a view) triggers a search on [Equivariant ?f], which can
+    guess a wrong function or diverge (e.g. through [app_eqvar]). *)
+
+#[export] Hint Mode Equivariant - ! : typeclass_instances.
+#[export] Hint Mode HasFinSupp - ! : typeclass_instances.
+
 Section DecNominalTheory.
 
 Variable T : decNominalType.

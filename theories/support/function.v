@@ -58,10 +58,10 @@ Lemma app_minsupp_eqv (f : T -> S) x N :
   minsupp (f x) N = minsupp x N.
 Proof.
 move=> eqv_f inj_f; apply: PropE; split; move=> [fsN minN].
-- split; first exact: app_supp_eqv_inj.
+- split; first exact: (app_supp_eqv_inj (f := f)).
   move=> N' fsN'; apply: minN; exact: app_supp_eqv.
 - split; first by exact: app_supp_eqv.
-  by move=> N' x_N'; apply: minN; apply: app_supp_eqv_inj.
+  by move=> N' x_N'; apply: minN; apply: (app_supp_eqv_inj (f := f)).
 Qed.
 
 Lemma app_supp2 (f : T -> S -> R) x y N :
