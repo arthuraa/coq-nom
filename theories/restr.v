@@ -13,7 +13,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import axioms name structures quotient bound.
 From nominal.instances Require Import trivial name function prod option fsfun mem.
 From nominal.instances Require Import sub fset.
-From nominal.support Require Import basic function infer.
+From nominal.support Require Import basic function infer fresh.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -28,7 +28,9 @@ Unset Printing Implicit Defensive.
 
     The free restriction type [restr T] is defined for any [nominalType] [T]
     as a record wrapping a quotient of [{fset name} * T] ([restr_rel],
-    [Restr_eqE]), so that it does not unfold to the quotient.  When [T] is a
+    [Restr_eqE]), so that it does not unfold to the quotient.  The names
+    fresh for [Restr A x] are those of [A] and those fresh for [x]
+    ([fresh_for_Restr]).  When [T] is a
     [decNominalOrdType], [restr T] is a decidable, ordered restriction
     type: it embeds into [bound] ([to_bound]), which gives its names
     ([namesrE]) and eliminator ([elimr]), and its order comes from canonical
@@ -79,6 +81,15 @@ have ?: supp A (names A `|` names x).
 have ?: supp x (names A `|` names x).
   apply: suppS (fsubsetUr _ _) _; exact: supp_names.
 by apply/names_fsubsetP/app_supp2.
+Qed.
+
+Lemma fresh_for_hide (a : name) A x :
+  a \in A \/ fresh_for a x -> fresh_for a (hide A x).
+Proof.
+move=> h; apply/fresh_forP/negP => /(fsubsetP (names_hide A x)).
+rewrite in_fsetD => /andP [aA ax]; case: h => [aA'|/fresh_forP].
+  by rewrite aA' in aA.
+by rewrite ax.
 Qed.
 
 End RestrictionTheory.
@@ -429,6 +440,38 @@ Proof. by rewrite Restr.unlock /rename /= restr_rename.unlock rename_Quot. Qed.
 
 #[global] Instance Restr_eqvar : Equivariant (@Restr T).
 Proof. by apply: eqvarIf2 => s A x; rewrite rename_Restr. Qed.
+
+(** The restricted names are fresh for [Restr A x], and so are the names
+    fresh for [x]; there are no others. *)
+
+Lemma supp_Restr A x N : supp x N -> supp (Restr A x) (N `\` A).
+Proof.
+move=> fsx s dis; rewrite rename_Restr; apply/esym/Restr_eqE.
+by exists s, N; split=> //= n _; rewrite mem_renamefsE.
+Qed.
+
+Lemma fresh_for_Restr a A x :
+  fresh_for a (Restr A x) <-> a \in A \/ fresh_for a x.
+Proof.
+split=> [[N fsN aN]|]; last first.
+  case=> [aA|[N fsx aN]].
+    have [N fsx] := nominalP x; exists (N `\` A); first exact: supp_Restr.
+    by rewrite in_fsetD aA.
+  exists (N `\` A); first exact: supp_Restr.
+  by rewrite in_fsetD (negbTE aN) andbF.
+have [aA|aA] := boolP (a \in A); [by left|right].
+have [Nx fsx] := nominalP x; move: (fresh _) (freshP (N `|` Nx)) => b.
+rewrite in_fsetU negb_or => /andP [bN bNx].
+have e : Restr A x = Restr (rename (fperm2 a b) A) (rename (fperm2 a b) x).
+  by rewrite -rename_Restr fresh_for_swap //; exists N.
+case/Restr_eqE: e => s [N1 [fsN1 /= dis1 _ e1]].
+have ay : fresh_for a (rename (fperm2 a b) x).
+  rewrite -[a in fresh_for a _](fperm2R a b).
+  by apply/fresh_for_rename; exists Nx.
+have [aN1|aN1] := boolP (a \in N1); last by exists N1.
+have sa : s a = a by apply: (restr_rel_fix dis1).
+by move: ay; rewrite -e1 -[a in fresh_for a _]sa => /fresh_for_rename.
+Qed.
 
 End RestrNominal.
 
@@ -1065,6 +1108,9 @@ Definition new f := sval (new_def f).
 
 Lemma newE f D n : supp f D -> n \notin D -> new f = hide (fset1 n) (f n).
 Proof. by rewrite /new; case: new_def => /= y yP; apply: yP. Qed.
+
+Lemma new_freshE f n : fresh_for n f -> new f = hide (fset1 n) (f n).
+Proof. by case=> D fsD nD; exact: newE fsD nD. Qed.
 
 Lemma new_const (x : T) : new (fun[fs] _ => x) = x.
 Proof.

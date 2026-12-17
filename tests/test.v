@@ -460,3 +460,63 @@ exists (fperm2 n n'), (n |: N); split.
 Qed.
 
 End QuotientTests.
+
+(** Freshness, for arbitrary nominal types. *)
+
+Section FreshTests.
+
+Variable X : nominalType.
+
+Lemma fresh_for_Restr1 (a : name) (x : X) : fresh_for a (Restr (fset1 a) x).
+Proof. by apply/fresh_for_Restr; left; rewrite in_fset1. Qed.
+
+Lemma fresh_for_pair_Some (a b : name) (x : X) :
+  a != b -> fresh_for a x -> fresh_for a (b, Some x).
+Proof.
+move=> ab ax; apply/fresh_for_pair.
+by split; [apply/fresh_for_name|apply/fresh_for_Some].
+Qed.
+
+End FreshTests.
+
+(** Name abstraction, for decidable and arbitrary nominal types. *)
+
+Section NameAbsTests.
+
+Variable X : nominalType.
+
+Check (name_abs X : nominalType).
+Check (name_abs nat : decNominalOrdType).
+Check (name_abs (name -[fs]-> bool) : nominalType).
+
+Lemma Abs_name (a b : name) : Abs a a = Abs b b.
+Proof.
+have [->|ba] := eqVneq b a => //.
+by apply/Abs_eqP; right; split; [apply/fresh_for_name|rewrite renamenE fperm2L].
+Qed.
+
+Lemma names_Abs_pair (a b : name) : a != b -> names (Abs a (a, b)) = fset1 b.
+Proof.
+move=> ab; rewrite names_Abs names_pair !namesnE fsetDUl fsetDv fset0U.
+apply/eq_fset => n; rewrite in_fsetD !in_fset1.
+by have [->|nb] := eqVneq n b; [rewrite eq_sym ab|rewrite andbF].
+Qed.
+
+Lemma conc_pair (a b : name) (x : X) (h : fresh_for b (Abs a (a, x))) :
+  conc h = (b, rename (fperm2 a b) x).
+Proof. by rewrite concE renamepE /= renamenE fperm2L. Qed.
+
+Lemma name_abs_map_fst (a : name) (x : name * X) :
+  name_abs_map (fun p : name * X => p.1) (Abs a x) = Abs a x.1.
+Proof.
+by rewrite name_abs_mapE //; apply: fresh_for_eqv; solve_equivariant.
+Qed.
+
+Lemma fresh_for_swap_Abs (a b c : name) (x : X) :
+  fresh_for b x -> fresh_for c x ->
+  rename (fperm2 b c) (Abs a x) = Abs a x.
+Proof.
+by move=> bx cx; apply: fresh_for_swap; apply/fresh_for_Abs; right.
+Qed.
+
+End NameAbsTests.

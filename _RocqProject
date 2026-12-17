@@ -5,6 +5,7 @@ theories/nominal.v
 theories/restr.v
 theories/deriving.v
 theories/bound.v
+theories/name_abs.v
 theories/axioms.v
 theories/quotient.v
 theories/name.v
@@ -26,3 +27,4 @@ theories/support/basic.v
 theories/support/function.v
 theories/support/infer.v
 theories/support/more.v
+theories/support/fresh.v

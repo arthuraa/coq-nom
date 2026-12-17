@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import function.
-From nominal.support Require Import basic function infer.
+From nominal.support Require Import basic function infer fresh.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -48,6 +48,18 @@ Global Instance inr_eqvar : Equivariant (@inr T S).
 Proof. solve_equivariant. Qed.
 
 End SumRenamingType.
+
+Lemma fresh_for_inl (T S : renamingType) a (x : T) :
+  fresh_for a (@inl T S x) <-> fresh_for a x.
+Proof.
+by apply: fresh_for_eqv_inj => ?? [->].
+Qed.
+
+Lemma fresh_for_inr (T S : renamingType) a (y : S) :
+  fresh_for a (@inr T S y) <-> fresh_for a y.
+Proof.
+by apply: fresh_for_eqv_inj => ?? [->].
+Qed.
 
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on (T + S)%type.

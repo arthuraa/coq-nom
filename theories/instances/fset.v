@@ -13,7 +13,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial name function mem prod seq.
 From nominal.instances Require Import transfer.
-From nominal.support Require Import basic function more infer.
+From nominal.support Require Import basic function more infer fresh.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -266,6 +266,12 @@ Lemma finsupp_fix s N n : finsupp s `#` N -> n \in N -> s n = n.
 Proof.
 move=> dis nN; apply/finsuppPn/negP => /(fdisjointP dis).
 by rewrite nN.
+Qed.
+
+Lemma fresh_for_fsetn n A : fresh_for n A <-> n \notin A.
+Proof.
+split=> [/fresh_forP|nA]; first by rewrite namesfsnE.
+by apply/fresh_forP; rewrite namesfsnE.
 Qed.
 
 End FSetName.

@@ -12,7 +12,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function prod mem option.
-From nominal.support Require Import basic function infer more.
+From nominal.support Require Import basic function infer more fresh.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -83,6 +83,15 @@ by apply/eqvarIf2=> s k xs; rewrite renameT renamesE -map_drop.
 Qed.
 
 End SeqRenamingType.
+
+Lemma fresh_for_nil (T : renamingType) a : fresh_for a (@nil T).
+Proof. exact: fresh_for_eqv. Qed.
+
+Lemma fresh_for_cons (T : renamingType) a (x : T) xs :
+  fresh_for a (x :: xs) <-> fresh_for a x /\ fresh_for a xs.
+Proof.
+by apply: fresh_for_eqv_inj2 => ???? [-> ->].
+Qed.
 
 HB.instance Definition _ (T : renamingOrdType) :=
   Renaming.on (seq T).
