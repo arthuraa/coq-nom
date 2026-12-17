@@ -478,3 +478,43 @@ by split; [apply/fresh_for_name|apply/fresh_for_Some].
 Qed.
 
 End FreshTests.
+
+(** Name abstraction, for decidable and arbitrary nominal types. *)
+
+Section NameAbsTests.
+
+Variable X : nominalType.
+
+Check (abstr X : nominalType).
+Check (abstr nat : decNominalOrdType).
+Check (abstr (name -[fs]-> bool) : nominalType).
+
+Lemma Abs_name (a b : name) : Abs a a = Abs b b.
+Proof.
+have [->|ba] := eqVneq b a => //.
+by apply/Abs_eqP; right; split; [apply/fresh_for_name|rewrite renamenE fperm2L].
+Qed.
+
+Lemma names_Abs_pair (a b : name) : a != b -> names (Abs a (a, b)) = fset1 b.
+Proof.
+move=> ab; rewrite names_Abs names_pair !namesnE fsetDUl fsetDv fset0U.
+apply/eq_fset => n; rewrite in_fsetD !in_fset1.
+by have [->|nb] := eqVneq n b; [rewrite eq_sym ab|rewrite andbF].
+Qed.
+
+Lemma conc_pair (a b : name) (x : X) (h : fresh_for b (Abs a (a, x))) :
+  conc h = (b, rename (fperm2 a b) x).
+Proof. by rewrite concE renamepE /= renamenE fperm2L. Qed.
+
+Lemma abstr_map_fst (a : name) (x : name * X) :
+  abstr_map (fun p : name * X => p.1) (Abs a x) = Abs a x.1.
+Proof. by rewrite abstr_mapE //; apply: fresh_for_eqv; solve_equivariant. Qed.
+
+Lemma fresh_for_swap_Abs (a b c : name) (x : X) :
+  fresh_for b x -> fresh_for c x ->
+  rename (fperm2 b c) (Abs a x) = Abs a x.
+Proof.
+by move=> bx cx; apply: fresh_for_swap; apply/fresh_for_Abs; right.
+Qed.
+
+End NameAbsTests.
