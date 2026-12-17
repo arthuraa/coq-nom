@@ -273,12 +273,6 @@ Variable T : nominalType.
 Implicit Types (s : {fperm name}) (A N : {fset name}) (x : T).
 Implicit Types (p q : {fset name} * T).
 
-#[local] Lemma mem_renamefs s A n : (n \in rename s A) = (s^-1 n \in A).
-Proof. by rewrite renamefsE (mem_imfset_can _ _ (renameK s) (renameKV s)). Qed.
-
-#[local] Lemma mem_renamefsE s A n : (s n \in rename s A) = (n \in A).
-Proof. by rewrite mem_renamefs fpermK. Qed.
-
 Definition restr_rel p q :=
   exists s N, [/\ supp p.2 N, finsupp s `#` N `\` p.1,
                   forall n, n \in N -> (n \in p.1) = (s n \in q.1) &
@@ -371,28 +365,33 @@ Arguments restr T%_type_scope.
 Arguments RestrQ {T} restr_quot.
 Arguments restr_quot {T} r.
 
+HB.lock Definition restr_rename (T : nominalType) s (xx : restr T) :=
+  RestrQ (rename s (restr_quot xx)).
+
 Section RestrInstances.
 
 Variable T : nominalType.
 
-Definition restr_rename s (xx : restr T) :=
-  RestrQ (rename s (restr_quot xx)).
+Local Abbreviation restr_rename := (@restr_rename T).
 
 HB.instance Definition _ := hasRenaming.Build (restr T) restr_rename.
 
 Lemma restr_rename1 : ren_left_id (restr T).
-Proof. by case=> q; rewrite /rename /= /restr_rename rename1. Qed.
+Proof. by case=> q; rewrite /rename /= restr_rename.unlock rename1. Qed.
 
 Lemma restr_renameA : ren_associative (restr T).
-Proof. by move=> s1 s2 [q]; rewrite /rename /= /restr_rename renameA. Qed.
+Proof. by move=> s1 s2 [q]; rewrite /rename /= restr_rename.unlock renameA. Qed.
 
 HB.instance Definition _ :=
   isRenaming.Build (restr T) restr_rename1 restr_renameA.
 
+Lemma rename_RestrQ s q : rename s (RestrQ q) = RestrQ (rename s q).
+Proof. by rewrite /rename /= restr_rename.unlock. Qed.
+
 Lemma restr_nominalP (xx : restr T) : exists N, supp xx N.
 Proof.
 case: xx => q; have [N fs_q] := nominalP q; exists N => s dis.
-by rewrite /rename /= /restr_rename fs_q.
+by rewrite /rename /= restr_rename.unlock fs_q.
 Qed.
 
 HB.instance Definition _ := Renaming_isNominal.Build (restr T) restr_nominalP.
@@ -426,7 +425,7 @@ Qed.
 
 Lemma rename_Restr s A x :
   rename s (Restr A x) = Restr (rename s A) (rename s x).
-Proof. by rewrite Restr.unlock /rename /= /restr_rename rename_Quot. Qed.
+Proof. by rewrite Restr.unlock /rename /= restr_rename.unlock rename_Quot. Qed.
 
 #[global] Instance Restr_eqvar : Equivariant (@Restr T).
 Proof. by apply: eqvarIf2 => s A x; rewrite rename_Restr. Qed.
@@ -520,7 +519,7 @@ Qed.
 
 Lemma Restr_bindE A1 x1 A2 x2 :
   Restr A1 x1 = Restr A2 x2 <->
-  bind (PreRestr A1 x1) = bind (PreRestr A2 x2).
+  bind (PreRestr A1 x1) = bind (PreRestr A2 x2) :> bound prerestr_op.
 Proof.
 split.
 - case/Restr_eqP=> s dis [e1 e2]; rewrite -bind_eqP prerestr_opE.
@@ -534,7 +533,8 @@ split.
 Qed.
 
 Lemma to_bound_subproof (p q : {fset name} * T) :
-  restr_rel p q -> bind (PreRestr p.1 p.2) = bind (PreRestr q.1 q.2).
+  restr_rel p q ->
+  bind (PreRestr p.1 p.2) = bind (PreRestr q.1 q.2) :> bound prerestr_op.
 Proof. by case: p q => [A1 x1] [A2 x2] /= /Restr_eqE/Restr_bindE. Qed.
 
 (** The injection into [bound], which transfers the names and the
@@ -552,17 +552,20 @@ elim/restr_ind => A1 x1; elim/restr_ind => A2 x2.
 by rewrite !to_boundE => /Restr_bindE.
 Qed.
 
-#[local] Instance to_bound_eqvar : Equivariant to_bound.
+Lemma to_bound_eqvar : Equivariant to_bound.
 Proof.
 have eq_f : Equivariant (quot_rec to_bound_subproof).
   by apply: (@quot_rec_eqvar _ (restr_eqv T)); solve_equivariant.
-by apply/eqvarIf => s [q]; rewrite /to_bound (rename_funEV eq_f).
+apply/eqvarIf => s [q].
+by rewrite rename_RestrQ /to_bound (rename_funEV eq_f).
 Qed.
+
+#[local] Existing Instance to_bound_eqvar.
 
 (** Equality, choice and order, from canonical representatives. *)
 
 Definition restr_eqb (p q : {fset name} * T) :=
-  bind (PreRestr p.1 p.2) == bind (PreRestr q.1 q.2).
+  bind (PreRestr p.1 p.2) == bind (PreRestr q.1 q.2) :> bound prerestr_op.
 
 Lemma restr_eqbP p q : reflect (restr_rel p q) (restr_eqb p q).
 Proof.
@@ -584,11 +587,34 @@ HB.instance Definition _ := Equality.copy restr (can_type restr_reprK).
 HB.instance Definition _ := Choice.copy restr (can_type restr_reprK).
 HB.instance Definition _ : hasOrd restr := CanHasOrd restr_reprK.
 
-Definition restr_names xx := names (to_bound xx).
+End FreeRestr.
+
+HB.lock Definition restr_names (T : decNominalOrdType) (xx : restr T) :=
+  names (to_bound xx).
+
+Section FreeRestr.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Variable T : decNominalOrdType.
+
+Implicit Types (A D : {fset name}) (x : T).
+
+Local Abbreviation restr := (restr T).
+Local Abbreviation Restr := (@Restr T).
+Local Abbreviation restr_names := (@restr_names T).
+Local Abbreviation prerestr := (prerestr T).
+Local Abbreviation prerestr_op := (@prerestr_op T).
+Local Abbreviation to_bound := (@to_bound T).
+
+Implicit Types (s : {fperm name}) (xx : restr).
+
+#[local] Existing Instance to_bound_eqvar.
 
 Lemma restr_namesP xx : minsupp xx (restr_names xx).
 Proof.
-have := namesP (to_bound xx); rewrite /restr_names app_minsupp_eqv //.
+have := namesP (to_bound xx); rewrite restr_names.unlock app_minsupp_eqv //.
 exact: to_bound_inj.
 Qed.
 
@@ -665,7 +691,7 @@ Lemma namesrE A x : names (Restr A x) = names x `\` A.
 Proof.
 rewrite -[RHS]fset0U -(fsetDv (names x)) -fsetDIr fsetIC RestrI.
 move: (A `&` names x) (fsubsetIr A (names x))=> {} A subA.
-rewrite {1}/names /= /restr_names to_boundE.
+rewrite {1}/names /= restr_names.unlock to_boundE.
 rewrite namesbE /= /prerestr_op /= -names_val fsetDUl /=.
 by rewrite namesfsnE fsetDv fset0U fsetIC fsetDIr fsetDv fset0U.
 Qed.

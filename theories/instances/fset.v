@@ -246,6 +246,30 @@ apply/eq_fset=> n; apply/namesfsP=> /=; have [inA|ninA] := boolP (n \in A).
 by case=> [n' inA /namesnP nn']; move: ninA; rewrite nn' inA.
 Qed.
 
+Section FSetName.
+
+Local Open Scope fset_scope.
+Local Open Scope fperm_scope.
+
+Implicit Types (s : {fperm name}) (n : name) (A N : {fset name}).
+
+Lemma mem_renamefs s A n : (n \in rename s A) = (s^-1 n \in A).
+Proof. by rewrite renamefsE (mem_imfset_can _ _ (renameK s) (renameKV s)). Qed.
+
+Lemma mem_renamefsE s A n : (s n \in rename s A) = (n \in A).
+Proof. by rewrite mem_renamefs fpermK. Qed.
+
+Lemma rename_fdisjoint s A : finsupp s `#` A -> rename s A = A.
+Proof. by move=> dis; apply: renameJ; rewrite namesfsnE. Qed.
+
+Lemma finsupp_fix s N n : finsupp s `#` N -> n \in N -> s n = n.
+Proof.
+move=> dis nN; apply/finsuppPn/negP => /(fdisjointP dis).
+by rewrite nN.
+Qed.
+
+End FSetName.
+
 Section FSetTrivialNominalOrdType.
 
 Variable T : trivialNominalOrdType.

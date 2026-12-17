@@ -28,7 +28,8 @@ name restriction and [binding operators][2].
   functions (`T -[fs]-> S`) and equivariant functions (`T -[eq]-> S`).
 - `support/`: lemmas about supports and equivariance, and tactics that infer
   them (`solve_equivariant`, `solve_supp`, `fun[fs]`, `fun[eq]`).
-- `bound.v`: values with bound names (`bound l`).
+- `bound.v`: values with bound names (`bound l`).  `bound l` is nominal for
+  any nominal `T`, and decidable and ordered when `T` is.
 - `restr.v`: name restriction (`restrType`, `restr T`, `elimr`, `mapr`), the
   freshness quantifier `new`, and liftings of predicates and relations to
   restricted values (`allr`, `pliftr2`).  `restr T` is nominal for any
