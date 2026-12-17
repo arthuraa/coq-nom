@@ -485,9 +485,9 @@ Section NameAbsTests.
 
 Variable X : nominalType.
 
-Check (abstr X : nominalType).
-Check (abstr nat : decNominalOrdType).
-Check (abstr (name -[fs]-> bool) : nominalType).
+Check (name_abs X : nominalType).
+Check (name_abs nat : decNominalOrdType).
+Check (name_abs (name -[fs]-> bool) : nominalType).
 
 Lemma Abs_name (a b : name) : Abs a a = Abs b b.
 Proof.
@@ -506,9 +506,11 @@ Lemma conc_pair (a b : name) (x : X) (h : fresh_for b (Abs a (a, x))) :
   conc h = (b, rename (fperm2 a b) x).
 Proof. by rewrite concE renamepE /= renamenE fperm2L. Qed.
 
-Lemma abstr_map_fst (a : name) (x : name * X) :
-  abstr_map (fun p : name * X => p.1) (Abs a x) = Abs a x.1.
-Proof. by rewrite abstr_mapE //; apply: fresh_for_eqv; solve_equivariant. Qed.
+Lemma name_abs_map_fst (a : name) (x : name * X) :
+  name_abs_map (fun p : name * X => p.1) (Abs a x) = Abs a x.1.
+Proof.
+by rewrite name_abs_mapE //; apply: fresh_for_eqv; solve_equivariant.
+Qed.
 
 Lemma fresh_for_swap_Abs (a b c : name) (x : X) :
   fresh_for b x -> fresh_for c x ->
