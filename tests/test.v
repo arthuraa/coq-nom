@@ -460,3 +460,21 @@ exists (fperm2 n n'), (n |: N); split.
 Qed.
 
 End QuotientTests.
+
+(** Freshness, for arbitrary nominal types. *)
+
+Section FreshTests.
+
+Variable X : nominalType.
+
+Lemma fresh_for_Restr1 (a : name) (x : X) : fresh_for a (Restr (fset1 a) x).
+Proof. by apply/fresh_for_Restr; left; rewrite in_fset1. Qed.
+
+Lemma fresh_for_pair_Some (a b : name) (x : X) :
+  a != b -> fresh_for a x -> fresh_for a (b, Some x).
+Proof.
+move=> ab ax; apply/fresh_for_pair.
+by split; [apply/fresh_for_name|apply/fresh_for_Some].
+Qed.
+
+End FreshTests.

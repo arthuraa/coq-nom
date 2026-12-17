@@ -11,7 +11,7 @@ From extructures Require Import ord fset fmap ffun fperm.
 
 From nominal Require Import axioms name structures quotient.
 From nominal.instances Require Import trivial name function fsfun mem fset.
-From nominal.support Require Import basic function infer.
+From nominal.support Require Import basic function infer fresh.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -26,7 +26,9 @@ Unset Printing Implicit Defensive.
     unfold to the quotient.  The relation does not mention the names of
     its arguments, which are not computable in general; instead, it refers
     to a support [N]: [x] and [y] are related when some permutation [s]
-    maps [x] to [y] and fixes [N `\` l x].
+    maps [x] to [y] and fixes [N `\` l x].  Even so, the names fresh for
+    [bind x] are exactly the bound names of [x] and the names fresh for [x]
+    ([fresh_for_bind]).
 
     When [T] is a [decNominalOrdType], [bound l] is a decidable, ordered
     nominal type: [unbind] picks a representative whose bound names avoid
@@ -198,6 +200,37 @@ Proof. by rewrite bind.unlock rename_Bound rename_Quot. Qed.
 
 #[global] Instance bind_eqvar : Equivariant bind.
 Proof. by apply/eqvarIf => s x; rewrite rename_bind. Qed.
+
+(** The bound names of [x] are fresh for [bind x], and so are the names fresh
+    for [x]; there are no others. *)
+
+Lemma supp_bind x N : supp x N -> supp (bind x) (N `\` l x).
+Proof.
+by move=> fsx s dis; rewrite rename_bind; apply/esym/bindE; exists s, N.
+Qed.
+
+Lemma fresh_for_bind a x :
+  fresh_for a (bind x) <-> a \in l x \/ fresh_for a x.
+Proof.
+split=> [[N fsN aN]|]; last first.
+  case=> [al|[N fsx aN]].
+    have [N fsx] := nominalP x; exists (N `\` l x); first exact: supp_bind.
+    by rewrite in_fsetD al.
+  exists (N `\` l x); first exact: supp_bind.
+  by rewrite in_fsetD (negbTE aN) andbF.
+have [al|al] := boolP (a \in l x); [by left|right].
+have [Nx fsx] := nominalP x; move: (fresh _) (freshP (N `|` Nx)) => b.
+rewrite in_fsetU negb_or => /andP [bN bNx].
+have e : bind x = bind (rename (fperm2 a b) x).
+  by rewrite -rename_bind fresh_for_swap //; exists N.
+case/bindE: e => s [N1 [fsN1 dis1 e1]].
+have ay : fresh_for a (rename (fperm2 a b) x).
+  rewrite -[a in fresh_for a _](fperm2R a b).
+  by apply/fresh_for_rename; exists Nx.
+have [aN1|aN1] := boolP (a \in N1); last by exists N1.
+have sa : s a = a by apply: (finsupp_fix dis1); rewrite in_fsetD al.
+by move: ay; rewrite -e1 -[a in fresh_for a _]sa => /fresh_for_rename.
+Qed.
 
 End BindNominal.
 

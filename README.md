@@ -28,6 +28,10 @@ name restriction and [binding operators][2].
   functions (`T -[fs]-> S`) and equivariant functions (`T -[eq]-> S`).
 - `support/`: lemmas about supports and equivariance, and tactics that infer
   them (`solve_equivariant`, `solve_supp`, `fun[fs]`, `fun[eq]`).
+  `support/fresh.v` defines freshness of a name for a value (`fresh_for`),
+  which does not require `names`; lemmas about the freshness of particular
+  constructions are next to them (e.g. `fresh_for_pair`, `fresh_for_bind`,
+  `fresh_for_Restr`).
 - `bound.v`: values with bound names (`bound l`).  `bound l` is nominal for
   any nominal `T`, and decidable and ordered when `T` is.
 - `restr.v`: name restriction (`restrType`, `restr T`, `elimr`, `mapr`), the

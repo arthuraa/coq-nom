@@ -11,7 +11,7 @@ From deriving Require Import deriving.
 From extructures Require Import ord fset fmap fperm.
 
 From nominal Require Import axioms name structures.
-From nominal.support Require Import basic function infer.
+From nominal.support Require Import basic function infer fresh.
 From nominal.instances Require Import function.
 
 Set Implicit Arguments.
@@ -58,6 +58,12 @@ Instance snd_equivariant : Equivariant (@snd T S).
 Proof. solve_equivariant. Qed.
 
 End ProdRenamingType.
+
+Lemma fresh_for_pair (T S : renamingType) a (x : T) (y : S) :
+  fresh_for a (x, y) <-> fresh_for a x /\ fresh_for a y.
+Proof.
+by apply: fresh_for_eqv_inj2 => ???? [-> ->].
+Qed.
 
 HB.instance Definition _ (T S : renamingOrdType) :=
   Renaming.on (T * S)%type .

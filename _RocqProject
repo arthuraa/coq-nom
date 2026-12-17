@@ -26,3 +26,4 @@ theories/support/basic.v
 theories/support/function.v
 theories/support/infer.v
 theories/support/more.v
+theories/support/fresh.v

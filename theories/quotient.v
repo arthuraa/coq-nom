@@ -9,7 +9,7 @@ From extructures Require Import ord fset fperm.
 
 From nominal Require Import axioms name structures.
 From nominal.instances Require Import trivial function.
-From nominal.support Require Import basic function.
+From nominal.support Require Import basic function fresh.
 
 Set Implicit Arguments.
 Unset Strict Implicit.
@@ -100,6 +100,9 @@ Proof. by apply/eqvarIf => s x; rewrite rename_Quot. Qed.
 
 Lemma supp_Quot x N : supp x N -> supp (Quot x : quot R) N.
 Proof. by move=> fs_x s dis; rewrite rename_Quot fs_x. Qed.
+
+Lemma fresh_for_Quot a x : fresh_for a x -> fresh_for a (Quot x : quot R).
+Proof. by case=> N fsN aN; exists N => //; exact: supp_Quot. Qed.
 
 (** Equivariant functions that respect [R] lift to equivariant functions. *)
 
